@@ -16,21 +16,23 @@ This release introduces an improved project architecture, a CMake-based build sy
 - Improved project documentation.
 - Added automated build and test checks using GitHub Actions.
 
-## GitHub Actions — Continuous Integration
+## GitHub Actions — Continuous Integration (CI)
 
-BAYNERI includes a GitHub Actions CI workflow.
+BAYNERI uses GitHub Actions to automatically build and test the project.
 
-Whenever code is pushed or a Pull Request is opened, GitHub automatically:
+Whenever new code is pushed to the repository or a Pull Request is opened, GitHub automatically runs the configured workflow.
 
-1. Checks out the source code.
+The CI workflow performs the following steps:
+
+1. Checks out the repository source code.
 2. Installs the required build dependencies on Ubuntu.
 3. Configures the project using CMake.
 4. Builds the application.
-5. Runs the automated tests.
+5. Runs the automated test suites.
 
-This helps contributors identify build errors and test failures before changes are merged.
+This process helps contributors detect build errors and test failures before changes are merged into the main branch.
 
-Note: The current CI workflow runs on Ubuntu. It does not need to be installed by BAYNERI users.
+**Note:** The current CI workflow runs on Ubuntu. GitHub Actions is a development and testing tool and does not need to be installed by BAYNERI users.
 
 ## Requirements
 
