@@ -2,61 +2,58 @@
 
 set -euo pipefail
 
-cd "$(dirname "$0")"
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+BUILD_DIR="${BUILD_DIR:-$ROOT_DIR/build}"
+BUILD_TYPE="${CMAKE_BUILD_TYPE:-Release}"
+BUILD_JOBS="${BUILD_JOBS:-2}"
+MODE="run"
+CLEAN_BUILD=0
 
-APP="./BAYNERI"
-BUILD_STAMP=".BAYNERI-source-checksum"
-CXX="${CXX:-g++}"
-FORCE_BUILD=0
+usage() {
+    cat <<'HELP'
+Usage: ./run.sh [--rebuild | --test | --help]
 
-case "${1:-}" in
-    "") ;;
-    --rebuild) FORCE_BUILD=1 ;;
-    *)
-        printf '%s\n' "Usage: ./run.sh [--rebuild]"
-        exit 2
-        ;;
-esac
+Options:
+  --rebuild  Clean and rebuild the project before launching it.
+  --test     Build the project, run all available tests, and exit.
+  --help     Show this help message.
+HELP
+}
 
-SOURCE_CHECKSUM="$(cksum < main.cpp)"
+for argument in "$@"; do
+    case "$argument" in
+        --rebuild) CLEAN_BUILD=1 ;;
+        --test) MODE="test" ;;
+        --help) usage; exit 0 ;;
+        *) printf 'Unknown option: %s\n\n' "$argument" >&2; usage >&2; exit 2 ;;
+    esac
+done
 
-if [[ "$FORCE_BUILD" -eq 0 && -x "$APP" && -f "$BUILD_STAMP" \
-    && "$(<"$BUILD_STAMP")" == "$SOURCE_CHECKSUM" ]]; then
-    printf '%s\n' "Using existing build."
-    printf '%s\n' "Starting BAYNERI..."
-    exec "$APP"
-fi
-
-if ! command -v "$CXX" >/dev/null 2>&1; then
-    printf '%s\n' "Error: A C++ compiler was not found."
+if ! command -v cmake >/dev/null 2>&1; then
+    printf '%s\n' 'Error: CMake was not found. Install cmake first.' >&2
     exit 1
 fi
 
-if ! command -v pkg-config >/dev/null 2>&1; then
-    printf '%s\n' "Error: pkg-config is not installed."
+if ! command -v c++ >/dev/null 2>&1; then
+    printf '%s\n' 'Error: A C++ compiler was not found.' >&2
     exit 1
 fi
 
-if ! pkg-config --exists Qt6Widgets; then
-    printf '%s\n' "Error: Qt 6 Widgets development files were not found."
-    printf '%s\n' "Ubuntu/Debian: sudo apt install g++ pkg-config qt6-base-dev"
-    exit 1
+printf '%s\n' 'Configuring BAYNERI...'
+cmake -S "$ROOT_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DBUILD_TESTING=ON
+
+if [[ "$CLEAN_BUILD" -eq 1 ]]; then
+    cmake --build "$BUILD_DIR" --clean-first --parallel "$BUILD_JOBS"
+else
+    cmake --build "$BUILD_DIR" --parallel "$BUILD_JOBS"
 fi
 
-read -r -a QT_CFLAGS <<< "$(pkg-config --cflags Qt6Widgets)"
-read -r -a QT_LIBS <<< "$(pkg-config --libs Qt6Widgets)"
+printf '\n%s\n' 'Running all available tests...'
+ctest --test-dir "$BUILD_DIR" --output-on-failure
 
-printf '%s\n' "Building BAYNERI..."
-TEMP_APP="BAYNERI.tmp.$$"
-trap 'rm -f "$TEMP_APP"' EXIT
+if [[ "$MODE" == "test" ]]; then
+    exit 0
+fi
 
-"$CXX" main.cpp -o "$TEMP_APP" \
-    -std=c++17 -O2 "${QT_CFLAGS[@]}" "${QT_LIBS[@]}"
-
-mv -f "$TEMP_APP" "$APP"
-printf '%s\n' "$SOURCE_CHECKSUM" > "$BUILD_STAMP"
-trap - EXIT
-
-printf '%s\n' "Build completed."
-printf '%s\n' "Starting BAYNERI..."
-exec "$APP"
+printf '\n%s\n' 'Starting BAYNERI...'
+exec "$BUILD_DIR/BAYNERI"
