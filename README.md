@@ -1,125 +1,170 @@
-# BAYNERI
+# BAYNERI 2.2.2 — UTF-8 & GUI Reliability Improvements
 
-**Version 2.2.2**
+BAYNERI 2.2.2 focuses on improving conversion reliability, Unicode support, and graphical interface behavior.
 
-A lightweight universal text and binary converter built with C++17 and Qt 6 Widgets.
+This release also introduces a more organized project structure, an updated CMake build system, and expanded automated tests.
 
-## Features
+## What's New
 
-- Automatic detection of readable UTF-8 binary text and unprefixed binary numbers.
-- Text-to-binary and binary-to-text conversion.
-- UTF-8 support, including Persian text.
-- Explicit binary, octal, decimal, and hexadecimal number prefixes.
-- Three binary output layouts: 8-bit groups, one byte per line, and continuous bits.
-- Input statistics for Unicode characters, UTF-8 bytes, and bits.
-- Reverse conversion for text/binary conversions.
-- Dark interface with green accents.
-- A separate conversion core that can be tested without launching the GUI.
-- Preserves whitespace-only text and leading/trailing spaces during conversion.
-- Clears stale results when the input changes, preventing accidental copy/reverse actions.
-- Preserves Persian half-spaces (ZWNJ), combining marks, and valid Unicode format characters during UTF-8 decoding.
-- Reverse switches between the matching text/binary modes, and rapid mode changes are coalesced to the final selection.
-- Optional Qt Test GUI checks cover reverse conversion, mode switching, and stale-result invalidation.
-- CMake build system and GitHub Actions build/test workflow.
-
-## Why CMake?
-
-BAYNERI uses CMake because the project is split into reusable components: the conversion core, the Qt 6 user interface, and the automated tests. Keeping the build configuration in one place makes it easier to maintain these targets as the project grows.
-
-CMake is used only during configuration and compilation. It is not required when running the already-built BAYNERI application, and it does not add runtime CPU or memory overhead. The build configuration also makes it straightforward to integrate CTest and GitHub Actions.
+- Improved UTF-8 and Unicode text handling.
+- Better support for Persian text and special characters.
+- Improved Binary ↔ Text reverse conversion.
+- More reliable GUI state management when switching between conversion modes.
+- Improved handling of conversion results and input changes.
+- Updated project architecture with CMake.
+- Expanded core and GUI test coverage.
+- Added a GitHub Actions CI workflow.
+- Updated project documentation and installation instructions.
 
 ## Requirements
 
-- C++17 compiler
-- CMake 3.20 or newer
-- Qt 6.2 or newer (Core and Widgets)
+To build BAYNERI from source, you need:
 
-On Ubuntu or Debian-based distributions:
+- C++17 compatible compiler (GCC or Clang).
+- CMake 3.20 or newer.
+- Qt 6.2 or newer.
+- Qt Core and Widgets modules.
+
+Qt Test is optional and enables additional GUI testing.
+
+## Install Dependencies
+
+### Ubuntu / Debian
+
+Update package lists:
 
 ```bash
 sudo apt update
+```
+
+Install the required packages:
+
+```bash
 sudo apt install build-essential cmake qt6-base-dev
 ```
 
-## Build and run
+Check your CMake version:
+
+```bash
+cmake --version
+```
+
+## Build from Source
+
+Clone the repository:
+
+```bash
+git clone https://github.com/matinkalanigha-pixel/BAYNERI.git
+cd BAYNERI
+```
+
+Make the run script executable:
 
 ```bash
 chmod +x run.sh
+```
+
+Build and launch BAYNERI:
+
+```bash
 ./run.sh
 ```
 
-The first run configures and builds the application. Later runs reuse the CMake build directory and rebuild only when required.
+## Run Automated Tests
 
-To clean and rebuild:
-
-```bash
-./run.sh --rebuild
-```
-
-To build and run the available automated tests without opening the application GUI (the GUI interaction tests run with Qt offscreen when Qt Test is installed):
+To rebuild the project and run the test suites:
 
 ```bash
-./run.sh --test
+BUILD_JOBS=1 ./run.sh --rebuild --test
 ```
 
-## Input examples
+Alternatively, run the tests using CTest:
 
-| Input | Meaning |
-| --- | --- |
-| `Hello` | UTF-8 text to binary |
-| `text: 01010101` | Force the input to be treated as text |
-| `01000001` | UTF-8 binary text (`A`) |
-| `101` | Binary number |
-| `0b1010` or `bin:1010` | Explicit binary number |
-| `0o17` or `oct:17` | Explicit octal number |
-| `0d42` or `dec:42` | Explicit decimal number |
-| `0xFF` or `hex:FF` | Explicit hexadecimal number |
-
-Unprefixed strings containing only `0` and `1` are inherently ambiguous. BAYNERI first checks whether byte-aligned input is readable UTF-8 text. Use the `text:` prefix to force text interpretation.
-
-## Number range
-
-Numeric conversions currently support unsigned 64-bit integers (`0` through `18446744073709551615`). Values outside this range are rejected with an explicit error instead of being silently misinterpreted. A truly empty input is rejected, while whitespace-only input is treated as text and can be converted normally.
-
-## Project structure
-
-```text
-BAYNERI/
-├── .github/workflows/ci.yml
-├── include/
-│   ├── binary_converter_core.h
-│   └── main_window.h
-├── src/
-│   ├── binary_converter_core.cpp
-│   ├── main.cpp
-│   └── main_window.cpp
-├── tests/
-│   └── test_binary_converter.cpp
-├── CMakeLists.txt
-├── run.sh
-└── README.md
+```bash
+ctest --test-dir build --output-on-failure
 ```
 
-## License
+## Test Results
 
-MIT. See [LICENSE](LICENSE).
+The local CTest run completed successfully:
 
+- BAYNERI_core_tests: Passed
+- BAYNERI_gui_tests: Passed
+- Total: 2/2 test targets passed.
+- Failed test targets: 0.
 
-## Conversion modes (2.2)
-Choose how BAYNERI interprets the input:
-- **Auto Detect** — automatically identifies supported text and prefixed numbers.
-- **Text → Binary** — always encodes input as UTF-8, even if it contains only `0` and `1`.
-- **Binary → Text** — validates binary digits, complete 8-bit bytes, and readable UTF-8.
-- **Number Conversion** — converts decimal or explicitly prefixed values between binary, decimal, octal, and hexadecimal.
+## Technologies
 
-In Number Conversion mode, unprefixed values are decimal. Prefixes: `0b`, `0o`, `0d`, `0x` (also `bin:`, `oct:`, `dec:`, `hex:`).
+- **Programming Language:** C++17
+- **GUI Framework:** Qt 6
+- **Build System:** CMake
+- **Testing:** CTest and Qt Test
 
-### Strict binary input examples
-Valid: `01000001 01000010` → `AB`
+## Contributing & Community
 
-Rejected in Binary → Text mode:
-- `0100001` — incomplete byte
-- `0100001X` — invalid character
-- `11111111` — invalid UTF-8 byte sequence
+Contributions are welcome!
 
-Run regression tests with `./run.sh --test`.
+BAYNERI is an evolving open-source project, and community feedback and contributions can help improve its quality, reliability, and features.
+
+There are several ways to help:
+
+### Report Bugs
+
+Found a bug or unexpected behavior?
+
+Please open a GitHub Issue and include:
+
+- BAYNERI version.
+- Operating system.
+- Steps to reproduce the problem.
+- Expected behavior.
+- Actual behavior.
+- Error messages or screenshots, when available.
+
+### Suggest Features
+
+Have an idea for a new feature or improvement?
+
+Open an Issue and describe your suggestion. Ideas and constructive feedback are always welcome.
+
+### Contribute Code
+
+You are welcome to contribute code improvements, bug fixes, and new features.
+
+1. Fork the repository.
+2. Create a separate branch for your changes.
+3. Make your improvements.
+4. Run the available tests.
+5. Submit a Pull Request with a clear description of your changes.
+
+### Improve Documentation
+
+Documentation improvements, installation guides, examples, and translations are also appreciated.
+
+## Source Attribution & Credits
+
+You are welcome to study BAYNERI, contribute improvements, and create modified versions in accordance with the project's license.
+
+When modifying, sharing, or distributing this project, please respect the original license and retain the applicable copyright and license notices.
+
+Please also provide clear credit to the original project and its author.
+
+**Original Project:** BAYNERI  
+**Original Author:** matinkalanigha-pixel  
+**Official Repository:** https://github.com/matinkalanigha-pixel/BAYNERI
+
+When publishing modified versions, please acknowledge BAYNERI as the original source and provide a link to the original repository.
+
+Please do not present the original project or its work as your own.
+
+Every contribution, bug report, suggestion, and improvement is appreciated.
+
+## Links
+
+- **Repository:** https://github.com/matinkalanigha-pixel/BAYNERI
+- **Issues:** https://github.com/matinkalanigha-pixel/BAYNERI/issues
+- **Pull Requests:** https://github.com/matinkalanigha-pixel/BAYNERI/pulls
+
+---
+
+**Thank you for using BAYNERI and helping the project grow!**
