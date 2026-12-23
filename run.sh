@@ -39,14 +39,41 @@ if ! command -v c++ >/dev/null 2>&1; then
     exit 1
 fi
 
+# --rebuild must remove stale CMake state BEFORE configuration. Otherwise,
+# CMake can reject a moved checkout because CMakeCache.txt stores the old
+# source directory. Restrict deletion to a child directory of this checkout.
+if [[ "$CLEAN_BUILD" -eq 1 ]]; then
+    ROOT_REAL="$(cd -- "$ROOT_DIR" && pwd -P)"
+    BUILD_PATH="$BUILD_DIR"
+    if [[ "$BUILD_PATH" != /* ]]; then
+        BUILD_PATH="$ROOT_DIR/$BUILD_PATH"
+    fi
+    BUILD_PARENT="$(dirname -- "$BUILD_PATH")"
+    if [[ ! -d "$BUILD_PARENT" ]]; then
+        printf 'Error: build directory parent does not exist: %s\n' "$BUILD_PARENT" >&2
+        exit 1
+    fi
+    BUILD_PARENT_REAL="$(cd -- "$BUILD_PARENT" && pwd -P)"
+    BUILD_PATH="$BUILD_PARENT_REAL/$(basename -- "$BUILD_PATH")"
+    case "$BUILD_PATH" in
+        "$ROOT_REAL"/*) ;;
+        *)
+            printf 'Error: --rebuild only removes build directories inside the project: %s\n' "$BUILD_PATH" >&2
+            exit 1
+            ;;
+    esac
+    if [[ -L "$BUILD_PATH" ]]; then
+        printf 'Error: refusing to remove a symlink build directory: %s\n' "$BUILD_PATH" >&2
+        exit 1
+    fi
+    printf '%s\n' 'Removing previous build directory before CMake configuration...'
+    rm -rf -- "$BUILD_PATH"
+    BUILD_DIR="$BUILD_PATH"
+fi
+
 printf '%s\n' 'Configuring BAYNERI...'
 cmake -S "$ROOT_DIR" -B "$BUILD_DIR" -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DBUILD_TESTING=ON
-
-if [[ "$CLEAN_BUILD" -eq 1 ]]; then
-    cmake --build "$BUILD_DIR" --clean-first --parallel "$BUILD_JOBS"
-else
-    cmake --build "$BUILD_DIR" --parallel "$BUILD_JOBS"
-fi
+cmake --build "$BUILD_DIR" --parallel "$BUILD_JOBS"
 
 printf '\n%s\n' 'Running all available tests...'
 ctest --test-dir "$BUILD_DIR" --output-on-failure
